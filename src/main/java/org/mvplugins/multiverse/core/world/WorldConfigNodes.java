@@ -325,7 +325,7 @@ final class WorldConfigNodes {
             .hidden());
 
     final ConfigNode<String> legacyWorldName = node(ConfigNode.builder("read-only.legacy-world-name", String.class)
-            .onLoadAndChange((oldValue, newValue) -> worldManager.getWorldStore().changeLegacyWorldName(
+            .onLoadAndChange((oldValue, newValue) -> worldStore.changeLegacyWorldName(
                     oldValue, newValue, keyOrName.usableKey()))
             .hidden());
 
