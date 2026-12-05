@@ -34,6 +34,20 @@ public interface Destination<D extends Destination<D, T, F>, T extends Destinati
     @NotNull String getIdentifier();
 
     /**
+     * Returns whether this destination is deprecated. Deprecated destinations will not be shown in tab completion,
+     * and will show a deprecation warning when used. This is useful for destinations that are planned to be removed
+     * in the future, but are still supported for backwards compatibility.
+     *
+     * @return Whether this destination is deprecated.
+     *
+     * @since 5.9
+     */
+    @ApiStatus.AvailableSince("5.9")
+    default boolean isDeprecated() {
+        return false;
+    }
+
+    /**
      * Returns the destination instance for the given destination parameters.
      *
      * @param destinationParams The destination parameters. ex: p:MyPortal:nw

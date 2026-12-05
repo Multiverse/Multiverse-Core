@@ -695,6 +695,12 @@ final class CoreConfigNodes {
 
     private Try<String> parseDestinationString(CommandSender sender, String input, Class<String> type) {
         return destinationsProvider.get().parseDestination(sender, input)
+                .peek(destination -> {
+                    if (destination.isDeprecated()) {
+                        destination.getDeprecationMessage()
+                                .peek(message -> sender.sendMessage(message.formatted()));
+                    }
+                })
                 .map(DestinationInstance::toString)
                 .toTry();
     }
