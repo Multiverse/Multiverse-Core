@@ -14,6 +14,7 @@ import org.mvplugins.multiverse.core.locale.MVCorei18n;
 import org.mvplugins.multiverse.core.locale.message.Message;
 import org.mvplugins.multiverse.core.locale.message.MessageReplacement.Replace;
 import org.mvplugins.multiverse.core.utils.compatibility.PlayerCompatibility;
+import org.mvplugins.multiverse.core.utils.player.PlayerRef;
 
 /**
  * Destination instance implementation for the {@link RespawnDestination}.
@@ -24,17 +25,17 @@ import org.mvplugins.multiverse.core.utils.compatibility.PlayerCompatibility;
 public final class RespawnDestinationInstance
         extends DestinationInstance<RespawnDestinationInstance, RespawnDestination> {
 
-    private final @Nullable Player player;
+    private final @Nullable PlayerRef playerRef;
 
     /**
      * Constructor.
      *
      * @param destination The destination.
-     * @param player      The player whose respawn location to use, or null to use the teleportee's own.
+     * @param playerRef   The player reference, or null if the destination is for the executing player.
      */
-    RespawnDestinationInstance(@NotNull RespawnDestination destination, @Nullable Player player) {
+    RespawnDestinationInstance(@NotNull RespawnDestination destination, @Nullable PlayerRef playerRef) {
         super(destination);
-        this.player = player;
+        this.playerRef = playerRef;
     }
 
     /**
@@ -42,8 +43,8 @@ public final class RespawnDestinationInstance
      */
     @Override
     public @NotNull Option<Location> getLocation(@NotNull Entity teleportee) {
-        if (player != null) {
-            return Option.of(PlayerCompatibility.getRespawnLocation(player));
+        if (playerRef != null) {
+            return playerRef.getPlayer().map(PlayerCompatibility::getRespawnLocation);
         }
         if (teleportee instanceof Player teleporteePlayer) {
             return Option.of(PlayerCompatibility.getRespawnLocation(teleporteePlayer));
@@ -80,9 +81,9 @@ public final class RespawnDestinationInstance
      */
     @Override
     public @NotNull Message getDisplayMessage() {
-        return player == null
+        return playerRef == null
                 ? Message.of(MVCorei18n.DESTINATION_BED_DISPLAY_OWN)
-                : Message.of(MVCorei18n.DESTINATION_BED_DISPLAY_OTHER, Replace.PLAYER.with(player.getName()));
+                : Message.of(MVCorei18n.DESTINATION_BED_DISPLAY_OTHER, Replace.PLAYER.with(playerRef.getName()));
     }
 
     /**
@@ -90,6 +91,6 @@ public final class RespawnDestinationInstance
      */
     @Override
     public @NotNull String serialise() {
-        return player != null ? player.getName() : RespawnDestination.OWN_RESPAWN_STRING;
+        return playerRef != null ? playerRef.getName() : RespawnDestination.OWN_RESPAWN_STRING;
     }
 }

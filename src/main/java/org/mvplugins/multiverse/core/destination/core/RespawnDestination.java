@@ -19,6 +19,7 @@ import org.mvplugins.multiverse.core.destination.DestinationSuggestionPacket;
 import org.mvplugins.multiverse.core.locale.MVCorei18n;
 import org.mvplugins.multiverse.core.locale.message.MessageReplacement.Replace;
 import org.mvplugins.multiverse.core.utils.PlayerFinder;
+import org.mvplugins.multiverse.core.utils.player.PlayerRef;
 import org.mvplugins.multiverse.core.utils.result.Attempt;
 import org.mvplugins.multiverse.core.utils.result.FailureReason;
 import org.mvplugins.multiverse.core.world.helpers.ConcurrentPlayerWorldTracker;
@@ -58,11 +59,15 @@ public final class RespawnDestination
             @NotNull CommandSender sender,
             @NotNull String destinationParams
     ) {
+        if (OWN_RESPAWN_STRING.equals(destinationParams)) {
+            return Attempt.success(new RespawnDestinationInstance(this, null));
+        }
+
         Player player = PlayerFinder.get(destinationParams);
-        if (player == null && !OWN_RESPAWN_STRING.equals(destinationParams)) {
+        if (player == null) {
             return Attempt.failure(InstanceFailureReason.PLAYER_NOT_FOUND, Replace.PLAYER.with(destinationParams));
         }
-        return Attempt.success(new RespawnDestinationInstance(this, player));
+        return Attempt.success(new RespawnDestinationInstance(this, PlayerRef.of(player)));
     }
 
     /**
