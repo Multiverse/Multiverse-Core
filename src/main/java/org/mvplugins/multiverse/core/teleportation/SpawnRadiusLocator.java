@@ -20,6 +20,8 @@ import org.mvplugins.multiverse.core.world.LoadedMultiverseWorld;
 /**
  * Finds a location around a world's spawn based on the respawn radius game rule, similar to how vanilla spreads
  * players around the world spawn when they respawn.
+ *
+ * @since 5.9
  */
 @ApiStatus.AvailableSince("5.9")
 @Service
@@ -53,6 +55,8 @@ public final class SpawnRadiusLocator {
      *
      * @param world The world to get the location around its spawn for.
      * @return A safe location within the respawn radius of the spawn, or the spawn location itself if none is found.
+     *
+     * @since 5.9
      */
     @ApiStatus.AvailableSince("5.9")
     public @NotNull Location getLocationWithinSpawnRadius(@NotNull LoadedMultiverseWorld world) {
@@ -76,6 +80,8 @@ public final class SpawnRadiusLocator {
      *
      * @param spawnLocation The spawn location to spread around.
      * @return A safe location within the respawn radius of the spawn, or the spawn location itself if none is found.
+     *
+     * @since 5.9
      */
     @ApiStatus.AvailableSince("5.9")
     public @NotNull Location getLocationWithinSpawnRadius(@NotNull Location spawnLocation) {
@@ -158,7 +164,7 @@ public final class SpawnRadiusLocator {
     }
 
     private int getRespawnRadius(World world) {
-        // Older servers only have the spawnRadius game rule, while newer ones renamed it to respawn_radius.
+        // Older servers game rule is called `spawnRadius`, while newer 1.21.11+ versions renamed it to `respawn_radius`.
         GameRule<?> respawnRadiusRule = GameRule.getByName("respawn_radius");
         if (respawnRadiusRule == null) {
             respawnRadiusRule = GameRule.getByName("spawnRadius");
