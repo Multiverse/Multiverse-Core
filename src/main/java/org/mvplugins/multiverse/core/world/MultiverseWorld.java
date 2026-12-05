@@ -146,7 +146,7 @@ public sealed class MultiverseWorld permits LoadedMultiverseWorld {
      */
     @ApiStatus.AvailableSince("5.9")
     public MultiverseWorldRef asRef() {
-        return new MultiverseWorldRef(getKey(), worldStore);
+        return new MultiverseWorldRef(worldConfig.getWorldKeyOrName(), worldStore);
     }
 
     /**
