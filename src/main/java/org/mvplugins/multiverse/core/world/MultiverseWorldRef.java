@@ -49,6 +49,7 @@ public class MultiverseWorldRef {
      *
      * @since 5.9
      */
+    @ApiStatus.AvailableSince("5.9")
     public @NotNull NamespacedKey getKey() {
         return keyOrName.usableKey();
     }
@@ -60,6 +61,7 @@ public class MultiverseWorldRef {
      *
      * @since 5.9
      */
+    @ApiStatus.AvailableSince("5.9")
     public @NotNull String getName() {
         return keyOrName.usableName();
     }
