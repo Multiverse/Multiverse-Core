@@ -82,8 +82,9 @@ public final class RespawnDestinationInstance
     @Override
     public @NotNull Message getDisplayMessage() {
         return playerRef == null
-                ? Message.of(MVCorei18n.DESTINATION_BED_DISPLAY_OWN)
-                : Message.of(MVCorei18n.DESTINATION_BED_DISPLAY_OTHER, Replace.PLAYER.with(playerRef.getName()));
+                ? Message.of(MVCorei18n.DESTINATION_RESPAWN_DISPLAY_OWN)
+                : Message.of(MVCorei18n.DESTINATION_RESPAWN_DISPLAY_OTHER,
+                        Replace.PLAYER.with(playerRef.getName()));
     }
 
     /**

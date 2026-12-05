@@ -8,7 +8,6 @@ import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * A reference to a player by their UUID that can be stored and used to retrieve the current player instance at runtime.
@@ -18,7 +17,8 @@ import org.jetbrains.annotations.Nullable;
  * callers to keep the reference across sessions and retrieve the current instance when needed.
  * Store this reference rather than caching the player instances returned by its methods.
  * <br />
- * The name is captured when the reference is created and is not updated if the player changes their name.
+ * A reference can only be created from an online player, and its name is captured at that time. The name is not
+ * updated if the player changes their name.
  *
  * @since 5.9
  */
@@ -26,22 +26,22 @@ import org.jetbrains.annotations.Nullable;
 public final class PlayerRef {
 
     /**
-     * Creates a new reference from the given player, using their current UUID and name.
+     * Creates a new reference from the given online player, using their current UUID and name.
      *
-     * @param player The player to create the reference from. May be an online {@link Player}.
+     * @param player The online player to create the reference from.
      * @return A new PlayerRef instance.
      *
      * @since 5.9
      */
     @ApiStatus.AvailableSince("5.9")
-    public static @NotNull PlayerRef of(@NotNull OfflinePlayer player) {
+    public static @NotNull PlayerRef of(@NotNull Player player) {
         return new PlayerRef(player.getUniqueId(), player.getName());
     }
 
     private final UUID playerUUID;
     private final String playerName;
 
-    private PlayerRef(@NotNull UUID playerUUID, @Nullable String playerName) {
+    private PlayerRef(@NotNull UUID playerUUID, @NotNull String playerName) {
         this.playerUUID = playerUUID;
         this.playerName = playerName;
     }
@@ -62,12 +62,12 @@ public final class PlayerRef {
      * Gets the name of the player as it was when this reference was created. The name is not looked up again,
      * so it may be outdated if the player has since changed their name.
      *
-     * @return The name of the player, or null if it was unknown when the reference was created.
+     * @return The name of the player.
      *
      * @since 5.9
      */
     @ApiStatus.AvailableSince("5.9")
-    public @Nullable String getName() {
+    public @NotNull String getName() {
         return playerName;
     }
 
