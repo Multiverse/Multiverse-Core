@@ -5,6 +5,8 @@ import org.bukkit.NamespacedKey;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
+import org.mvplugins.multiverse.core.world.key.WorldKeyOrName;
+
 /**
  * A reference to a world by its key that can be stored and used to retrieve the current world instance at runtime.
  * <br />
@@ -20,12 +22,46 @@ import org.jetbrains.annotations.NotNull;
 @ApiStatus.AvailableSince("5.9")
 public class MultiverseWorldRef {
 
-    private final NamespacedKey worldKey;
+    private final WorldKeyOrName keyOrName;
     private final WorldStore worldStore;
 
-    MultiverseWorldRef(@NotNull NamespacedKey worldKey, @NotNull WorldStore worldStore) {
-        this.worldKey = worldKey;
+    MultiverseWorldRef(@NotNull WorldKeyOrName keyOrName, @NotNull WorldStore worldStore) {
+        this.keyOrName = keyOrName;
         this.worldStore = worldStore;
+    }
+
+    /**
+     * Gets the key or name of the world this reference points to.
+     *
+     * @return The key or name of the world.
+     *
+     * @since 5.9
+     */
+    @ApiStatus.AvailableSince("5.9")
+    public @NotNull WorldKeyOrName getKeyOrName() {
+        return keyOrName;
+    }
+
+    /**
+     * Gets the key of the world this reference points to.
+     *
+     * @return The key of the world.
+     *
+     * @since 5.9
+     */
+    public @NotNull NamespacedKey getKey() {
+        return keyOrName.usableKey();
+    }
+
+    /**
+     * Gets the name of the world this reference points to.
+     *
+     * @return The name of the world.
+     *
+     * @since 5.9
+     */
+    public @NotNull String getName() {
+        return keyOrName.usableName();
     }
 
     /**
@@ -38,7 +74,7 @@ public class MultiverseWorldRef {
      */
     @ApiStatus.AvailableSince("5.9")
     public Option<MultiverseWorld> get() {
-        return worldStore.getWorld(worldKey);
+        return worldStore.getWorld(keyOrName.usableKey());
     }
 
     /**
@@ -52,6 +88,6 @@ public class MultiverseWorldRef {
      */
     @ApiStatus.AvailableSince("5.9")
     public Option<LoadedMultiverseWorld> getLoaded() {
-        return worldStore.getLoadedWorld(worldKey);
+        return worldStore.getLoadedWorld(keyOrName.usableKey());
     }
 }
