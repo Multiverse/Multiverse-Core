@@ -22,7 +22,7 @@ import org.mvplugins.multiverse.core.world.location.SpawnLocation;
 
 /**
  * Extension of {@link MultiverseWorld} that represents a world that is currently loaded with bukkit world object.
- * <p>
+ * <br />
  * Do not store instances of this class for future use during runtime. Worlds can be unloaded, removed, reloaded,
  * or regenerated, making stored instances stale. Instead, store a {@link MultiverseWorldRef} obtained from
  * {@link #asRef()} and call {@link MultiverseWorldRef#getLoaded()} when a loaded world is needed. The reference

@@ -7,12 +7,12 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * A reference to a world by its key that can be stored and used to retrieve the current world instance at runtime.
- * <p>
+ * <br />
  * Stored {@link MultiverseWorld} and {@link LoadedMultiverseWorld} instances become stale when a world is reloaded
  * or regenerated. This reference looks up the world on each call to {@link #get()} or {@link #getLoaded()}, allowing
  * callers to keep the reference across those operations and retrieve the current instance when needed.
  * Store this reference rather than caching the world instances returned by its methods.
- * <p>
+ * <br />
  * Obtain a reference using {@link MultiverseWorld#asRef()}. Resolving a reference does not load the world.
  *
  * @since 5.9
