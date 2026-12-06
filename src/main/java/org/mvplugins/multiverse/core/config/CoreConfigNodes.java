@@ -114,7 +114,7 @@ final class CoreConfigNodes {
             .comment("This setting will prevent players from entering worlds they don't have access to.")
             .comment("If this is set to false, players will be able to enter any world they want.")
             .comment("If this is set to true, players will only be able to enter worlds they have")
-            .comment("the `mv.access.<worldname>` permission.")
+            .comment("the `multiverse.access.<worldname>` permission.")
             .defaultValue(false)
             .name("enforce-access")
             .build());
