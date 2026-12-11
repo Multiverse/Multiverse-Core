@@ -62,6 +62,7 @@ event-priority:
 misc:
   bukkit-yml-path: bukkit.yml
   server-properties-path: server.properties
+  paper-global-config-path: config/paper-global.yml
   auto-detect-generator-plugins: true
   global-debug: 0
   debug-permissions: false

@@ -604,6 +604,7 @@ final class CoreConfigNodes {
     final ConfigNode<String> bukkitYmlPath = node(ConfigNode.builder("misc.bukkit-yml-path", String.class)
             .comment("Change this if you use a custom path for the bukkit.yml file with `--bukkit-settings` startup flag.")
             .comment("Note: this config option needs a server restart to take effect.")
+            .comment("Note 2: bukkit.yml file has been removed and merged into paper-global.yml since Paper 26.4+")
             .defaultValue("bukkit.yml")
             .name("bukkit-yml-path")
             .onChange(((sender, oldValue, newValue) ->
@@ -619,6 +620,17 @@ final class CoreConfigNodes {
             .name("server-properties-path")
             .onChange(((sender, oldValue, newValue) ->
                     sender.sendMessage(ChatColor.YELLOW + "'server-properties-path' config option will only take " +
+                            "full effect after a server restart.")))
+            .build());
+
+    final ConfigNode<String> paperGlobalConfigPath = node(ConfigNode.builder("misc.paper-global-config-path", String.class)
+            .comment("")
+            .comment("Change this if you use a custom path for the paper-global.yml file with `--paper-global-settings` startup flag.")
+            .comment("Note: this config option needs a server restart to take effect.")
+            .defaultValue("config/paper-global.yml")
+            .name("paper-global-config-path")
+            .onChange(((sender, oldValue, newValue) ->
+                    sender.sendMessage(ChatColor.YELLOW + "'paper-global-config-path' config option will only take " +
                             "full effect after a server restart.")))
             .build());
 

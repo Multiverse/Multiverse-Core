@@ -24,6 +24,7 @@ import java.util.stream.Stream;
 import com.dumptruckman.minecraft.util.Logging;
 import io.vavr.control.Try;
 import jakarta.inject.Inject;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jvnet.hk2.annotations.Service;
@@ -41,6 +42,7 @@ public final class FileUtils {
     private final File serverFolder;
     private File bukkitYml;
     private File serverProperties;
+    private File paperGlobalConfig;
 
     @Inject
     FileUtils(CoreConfig config) {
@@ -59,7 +61,10 @@ public final class FileUtils {
     }
 
     /**
-     * The bukkit.yml file
+     * The bukkit.yml file.
+     * <br />
+     * NOTE: On Paper 26.4+, `bukkit.yml` no longer exists, and all configuration is now in `paper-global.yml`. Hence,
+     * this method will always return null.
      *
      * @return The bukkit.yml file if exist, else null.
      */
@@ -82,6 +87,22 @@ public final class FileUtils {
             Logging.finer("server.properties: %s", this.serverProperties);
         }
         return this.serverProperties;
+    }
+
+    /**
+     * The paper-global.yml file.
+     *
+     * @return The paper-global.yml file if it exists, else null.
+     *
+     * @since 5.9
+     */
+    @ApiStatus.AvailableSince("5.9")
+    public @Nullable File getPaperGlobalConfig() {
+        if (this.paperGlobalConfig == null) {
+            this.paperGlobalConfig = findFileFromServerDirectory(config.getPaperGlobalConfigPath());
+            Logging.finer("paper-global.yml: " + this.paperGlobalConfig);
+        }
+        return this.paperGlobalConfig;
     }
 
     private @Nullable File findFileFromServerDirectory(String fileName) {

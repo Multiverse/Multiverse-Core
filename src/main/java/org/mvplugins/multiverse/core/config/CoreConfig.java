@@ -702,6 +702,16 @@ public final class CoreConfig {
         return configHandle.get(configNodes.serverPropertiesPath);
     }
 
+    @ApiStatus.AvailableSince("5.9")
+    public Try<Void> setPaperGlobalConfigPath(String paperGlobalConfigPath) {
+        return configHandle.set(configNodes.paperGlobalConfigPath, paperGlobalConfigPath);
+    }
+
+    @ApiStatus.AvailableSince("5.9")
+    public String getPaperGlobalConfigPath() {
+        return configHandle.get(configNodes.paperGlobalConfigPath);
+    }
+
     @ApiStatus.AvailableSince("5.3")
     public Try<Void> setAutoDetectGeneratorPlugins(boolean autoDetectGeneratorPlugins) {
         return configHandle.set(configNodes.autoDetectGeneratorPlugins, autoDetectGeneratorPlugins);
