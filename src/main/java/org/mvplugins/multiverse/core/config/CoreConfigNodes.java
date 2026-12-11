@@ -363,6 +363,19 @@ final class CoreConfigNodes {
             .name("enforce-respawn-at-world-spawn")
             .build());
 
+    final ConfigNode<Boolean> applyRespawnRadius = node(ConfigNode.builder("spawn.apply-respawn-radius", Boolean.class)
+            .comment("")
+            .comment("When this option is enabled and players respawn at the world's spawn location,")
+            .comment("they will be spread to a random safe location around it based on the `respawn_radius` game rule")
+            .comment("(`spawnRadius` on older versions), mimicking the vanilla behavior.")
+            .comment("Same as vanilla, this does not apply if the respawn radius is 0, the world's game mode is adventure")
+            .comment("or the world has no sky light (e.g. the nether and the end).")
+            .comment("----")
+            .comment("Set this to false if you want players to always respawn exactly at the world's spawn location.")
+            .defaultValue(true)
+            .name("apply-respawn-radius")
+            .build());
+
     private final ConfigHeaderNode portalHeader = node(ConfigHeaderNode.builder("portal")
             .comment("")
             .comment("")
@@ -591,6 +604,7 @@ final class CoreConfigNodes {
     final ConfigNode<String> bukkitYmlPath = node(ConfigNode.builder("misc.bukkit-yml-path", String.class)
             .comment("Change this if you use a custom path for the bukkit.yml file with `--bukkit-settings` startup flag.")
             .comment("Note: this config option needs a server restart to take effect.")
+            .comment("Note 2: bukkit.yml file has been removed and merged into paper-global.yml since Paper 26.4+")
             .defaultValue("bukkit.yml")
             .name("bukkit-yml-path")
             .onChange(((sender, oldValue, newValue) ->
@@ -606,6 +620,17 @@ final class CoreConfigNodes {
             .name("server-properties-path")
             .onChange(((sender, oldValue, newValue) ->
                     sender.sendMessage(ChatColor.YELLOW + "'server-properties-path' config option will only take " +
+                            "full effect after a server restart.")))
+            .build());
+
+    final ConfigNode<String> paperGlobalConfigPath = node(ConfigNode.builder("misc.paper-global-config-path", String.class)
+            .comment("")
+            .comment("Change this if you use a custom path for the paper-global.yml file with `--paper-global-settings` startup flag.")
+            .comment("Note: this config option needs a server restart to take effect.")
+            .defaultValue("config/paper-global.yml")
+            .name("paper-global-config-path")
+            .onChange(((sender, oldValue, newValue) ->
+                    sender.sendMessage(ChatColor.YELLOW + "'paper-global-config-path' config option will only take " +
                             "full effect after a server restart.")))
             .build());
 
@@ -682,6 +707,12 @@ final class CoreConfigNodes {
 
     private Try<String> parseDestinationString(CommandSender sender, String input, Class<String> type) {
         return destinationsProvider.get().parseDestination(sender, input)
+                .peek(destination -> {
+                    if (destination.isDeprecated()) {
+                        destination.getDeprecationMessage()
+                                .peek(message -> sender.sendMessage(message.formatted()));
+                    }
+                })
                 .map(DestinationInstance::toString)
                 .toTry();
     }

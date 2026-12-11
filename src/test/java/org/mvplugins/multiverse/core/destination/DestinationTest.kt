@@ -9,7 +9,9 @@ import org.mvplugins.multiverse.core.world.WorldManager
 import org.mvplugins.multiverse.core.world.options.CreateWorldOptions
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class DestinationTest : TestWithMockBukkit() {
@@ -18,6 +20,7 @@ class DestinationTest : TestWithMockBukkit() {
     private lateinit var destinationsProvider: DestinationsProvider
     private lateinit var world: LoadedMultiverseWorld
     private lateinit var player: PlayerMock
+    private lateinit var respawnLocation: Location
 
     @BeforeTest
     fun setUp() {
@@ -28,24 +31,52 @@ class DestinationTest : TestWithMockBukkit() {
 
         world = worldManager.createWorld(CreateWorldOptions.worldName("world")).get()
         player = server.addPlayer("benji_0224")
-        player.bedSpawnLocation = Location(world.bukkitWorld.orNull, 5.0, 10.0, 5.0)
+        respawnLocation = Location(world.bukkitWorld.orNull, 5.0, 10.0, 5.0)
+        player.setRespawnLocation(respawnLocation, true)
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun `Bed destination instance`() {
         assertTrue(destinationsProvider.getDestinationById("b") is BedDestination)
         val destination = destinationsProvider.parseDestination("b:benji_0224").get()
         assertTrue(destination is BedDestinationInstance)
-        assertEquals(player.bedSpawnLocation, destination.getLocation(player).orNull)
+        assertEquals(respawnLocation, destination.getLocation(server.addPlayer()).orNull)
         assertEquals("b:benji_0224", destination.toString())
+        assertTrue(destination.isDeprecated)
+        assertContains(destination.deprecationMessage.get().formatted(), "'&6r:benji_0224&e'")
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun `Bed destination instance own player`() {
-        val destination = destinationsProvider.parseDestination("b:playerbed").orNull
+        val destination = destinationsProvider.parseDestination("b:playerbed").get()
         assertTrue(destination is BedDestinationInstance)
-        assertEquals(player.bedSpawnLocation, destination.getLocation(player).orNull)
+        assertEquals(respawnLocation, destination.getLocation(player).orNull)
         assertEquals("b:playerbed", destination.toString())
+        assertTrue(destination.isDeprecated)
+        assertContains(destination.deprecationMessage.get().formatted(), "'&6r:@self&e'")
+    }
+
+    @Test
+    fun `Respawn destination instance`() {
+        assertTrue(destinationsProvider.getDestinationById("r") is RespawnDestination)
+        val destination = destinationsProvider.parseDestination("r:benji_0224").get()
+        assertTrue(destination is RespawnDestinationInstance)
+        assertEquals(respawnLocation, destination.getLocation(server.addPlayer()).orNull)
+        assertEquals("r:benji_0224", destination.toString())
+        assertFalse(destination.isDeprecated)
+        assertTrue(destination.deprecationMessage.isEmpty)
+    }
+
+    @Test
+    fun `Respawn destination instance own player`() {
+        val destination = destinationsProvider.parseDestination("r:@self").get()
+        assertTrue(destination is RespawnDestinationInstance)
+        assertEquals(respawnLocation, destination.getLocation(player).orNull)
+        assertEquals("r:@self", destination.toString())
+        player.respawnLocation = null
+        assertTrue(destination.getLocation(player).isEmpty)
     }
 
     @Test
@@ -137,6 +168,7 @@ class DestinationTest : TestWithMockBukkit() {
         assertTrue(destinationsProvider.parseDestination("idk:world").isFailure)
         assertTrue(destinationsProvider.parseDestination("a:invalid-anchor").isFailure)
         assertTrue(destinationsProvider.parseDestination("b:invalid-bed").isFailure)
+        assertTrue(destinationsProvider.parseDestination("r:invalid-player").isFailure)
         assertTrue(destinationsProvider.parseDestination("ca:invalid-cannon").isFailure)
         assertTrue(destinationsProvider.parseDestination("e:world:1,2,x").isFailure)
         assertTrue(destinationsProvider.parseDestination("e:world:1,2,3:").isFailure)
