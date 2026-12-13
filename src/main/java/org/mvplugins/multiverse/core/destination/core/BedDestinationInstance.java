@@ -5,6 +5,7 @@ import org.bukkit.Location;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -15,7 +16,11 @@ import org.mvplugins.multiverse.core.locale.message.MessageReplacement.Replace;
 
 /**
  * Destination instance implementation for the {@link BedDestination}.
+ *
+ * @deprecated Use {@link RespawnDestinationInstance} instead.
  */
+@Deprecated(forRemoval = true, since = "5.9")
+@ApiStatus.ScheduledForRemoval(inVersion = "6.0")
 public final class BedDestinationInstance extends DestinationInstance<BedDestinationInstance, BedDestination> {
     private final @Nullable Player player;
 
@@ -27,6 +32,25 @@ public final class BedDestinationInstance extends DestinationInstance<BedDestina
     BedDestinationInstance(@NotNull BedDestination destination, @Nullable Player player) {
         super(destination);
         this.player = player;
+    }
+
+    /**
+     * {@inheritDoc}
+     * <br/>
+     * The message includes the equivalent {@link RespawnDestination} string to replace this destination with.
+     */
+    @Override
+    public Option<Message> getDeprecationMessage() {
+        return Option.of(Message.of(
+                MVCorei18n.DESTINATION_BED_DEPRECATED,
+                Replace.DESTINATION.with(getRespawnDestinationString())));
+    }
+
+    /**
+     * Gets the equivalent {@link RespawnDestination} string for this bed destination, e.g. "r:@self".
+     */
+    private @NotNull String getRespawnDestinationString() {
+        return "r:" + (player != null ? player.getName() : RespawnDestination.OWN_RESPAWN_STRING);
     }
 
     /**

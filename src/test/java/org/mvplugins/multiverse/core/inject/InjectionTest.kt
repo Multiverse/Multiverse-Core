@@ -83,6 +83,6 @@ class InjectionTest : TestWithMockBukkit() {
     @Test
     fun `Destinations are available as services`() {
         val destinations = serviceLocator.getAllActiveServices(Destination::class.java)
-        assertEquals(6, destinations.size)
+        assertEquals(7, destinations.size)
     }
 }

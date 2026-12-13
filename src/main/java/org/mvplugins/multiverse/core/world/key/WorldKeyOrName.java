@@ -89,19 +89,19 @@ public sealed abstract class WorldKeyOrName implements Comparable<WorldKeyOrName
     /**
      * Parse a namespaced key string into a {@link WorldKeyOrName} instance.
      *
-     * @param nameOrKey The namespaced key string to parse (e.g. "minecraft:world")
+     * @param keyString The namespaced key string to parse (e.g. "minecraft:world")
      * @return An {@link Attempt} containing a {@link WorldKeyOrName.Key} on success or a
      * {@link WorldKeyParseFailReason#INVALID_NAMESPACED_KEY} failure on error
      *
      * @since 5.7
      */
     @ApiStatus.AvailableSince("5.7")
-    public static Attempt<WorldKeyOrName, WorldKeyParseFailReason> parseKey(@NotNull String nameOrKey) {
-        return Option.of(NamespacedKey.fromString(nameOrKey))
+    public static Attempt<WorldKeyOrName, WorldKeyParseFailReason> parseKey(@NotNull String keyString) {
+        return Option.of(NamespacedKey.fromString(keyString))
                 .filter(Objects::nonNull)
                 .map(key -> Attempt.<WorldKeyOrName, WorldKeyParseFailReason>success(new Key(key, usableNameFromKey(key))))
                 .getOrElse(() -> Attempt.failure(WorldKeyParseFailReason.INVALID_NAMESPACED_KEY,
-                        MessageReplacement.Replace.NAMESPACE.with(nameOrKey)));
+                        MessageReplacement.Replace.NAMESPACE.with(keyString)));
     }
 
     /**

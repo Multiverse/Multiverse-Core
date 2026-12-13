@@ -121,6 +121,12 @@ public class MVCommandContexts extends PaperCommandContexts {
         }
 
         return destinationsProvider.parseDestination(context.getSender(), destination)
+                .peek(instance -> {
+                    if (instance.isDeprecated()) {
+                        instance.getDeprecationMessage()
+                                .peek(message -> ((MVCommandIssuer) context.getIssuer()).sendError(message));
+                    }
+                })
                 .getOrThrow(failure ->
                         new InvalidCommandArgument(failure.getFailureMessage().formatted(context.getIssuer())));
     }

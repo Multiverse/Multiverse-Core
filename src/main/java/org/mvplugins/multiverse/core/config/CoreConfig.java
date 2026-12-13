@@ -83,6 +83,9 @@ public final class CoreConfig {
                         .addVersionMigrator(VersionMigrator.builder(5.2)
                                 .addAction(MoveMigratorAction.of("spawn.default-respawn-to-world-spawn", "world.enforce-respawn-at-world-spawn"))
                                 .build())
+                        .addVersionMigrator(VersionMigrator.builder(5.3)
+                                .addAction(SetMigratorAction.of("spawn.apply-respawn-radius", false))
+                                .build())
                         .build())
                 .build();
         this.stringPropertyHandle = new StringPropertyHandle(configHandle);
@@ -443,6 +446,16 @@ public final class CoreConfig {
         return configHandle.get(configNodes.enforceRespawnAtWorldSpawn);
     }
 
+    @ApiStatus.AvailableSince("5.9")
+    public Try<Void> setApplyRespawnRadius(boolean applyRespawnRadius) {
+        return configHandle.set(configNodes.applyRespawnRadius, applyRespawnRadius);
+    }
+
+    @ApiStatus.AvailableSince("5.9")
+    public boolean getApplyRespawnRadius() {
+        return configHandle.get(configNodes.applyRespawnRadius);
+    }
+
     /**
      * {@inheritDoc}
      */
@@ -687,6 +700,16 @@ public final class CoreConfig {
     @ApiStatus.AvailableSince("5.3")
     public String getServerPropertiesPath() {
         return configHandle.get(configNodes.serverPropertiesPath);
+    }
+
+    @ApiStatus.AvailableSince("5.9")
+    public Try<Void> setPaperGlobalConfigPath(String paperGlobalConfigPath) {
+        return configHandle.set(configNodes.paperGlobalConfigPath, paperGlobalConfigPath);
+    }
+
+    @ApiStatus.AvailableSince("5.9")
+    public String getPaperGlobalConfigPath() {
+        return configHandle.get(configNodes.paperGlobalConfigPath);
     }
 
     @ApiStatus.AvailableSince("5.3")

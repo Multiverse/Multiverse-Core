@@ -9,6 +9,7 @@ import co.aikar.locales.MessageKeyProvider;
 import jakarta.inject.Inject;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jvnet.hk2.annotations.Service;
@@ -24,7 +25,11 @@ import org.mvplugins.multiverse.core.world.helpers.ConcurrentPlayerWorldTracker;
 
 /**
  * {@link Destination} implementation for beds.
+ *
+ * @deprecated Use {@link RespawnDestination} instead.
  */
+@Deprecated(forRemoval = true, since = "5.9")
+@ApiStatus.ScheduledForRemoval(inVersion = "6.0")
 @Service
 public final class BedDestination implements Destination<BedDestination, BedDestinationInstance, BedDestination.InstanceFailureReason> {
     static final String OWN_BED_STRING = "playerbed";
@@ -42,6 +47,14 @@ public final class BedDestination implements Destination<BedDestination, BedDest
     @Override
     public @NotNull String getIdentifier() {
         return "b";
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean isDeprecated() {
+        return true;
     }
 
     /**

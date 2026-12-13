@@ -65,7 +65,7 @@ public final class WorldDestination implements Destination<WorldDestination, Wor
      */
     @ApiStatus.AvailableSince("5.7")
     public @NotNull WorldDestinationInstance fromWorld(MultiverseWorld multiverseWorld) {
-        return new WorldDestinationInstance(this, multiverseWorld, null, -1.0f);
+        return new WorldDestinationInstance(this, multiverseWorld.asRef(), null, -1.0f);
     }
 
     /**
@@ -86,7 +86,7 @@ public final class WorldDestination implements Destination<WorldDestination, Wor
         String direction = (items.length == 2) ? items[1] : null;
         float yaw = direction != null ? this.locationManipulation.getYaw(direction) : -1;
 
-        return Attempt.success(new WorldDestinationInstance(this, world, direction, yaw));
+        return Attempt.success(new WorldDestinationInstance(this, world.asRef(), direction, yaw));
     }
 
     //TODO: Extract to a world finder class

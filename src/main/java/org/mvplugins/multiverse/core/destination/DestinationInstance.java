@@ -30,7 +30,7 @@ public abstract class DestinationInstance<I extends  DestinationInstance<I, T>, 
      *
      * @return The destination.
      */
-    public @NotNull T getDestination() {
+    public final @NotNull T getDestination() {
         return this.destination;
     }
 
@@ -39,8 +39,34 @@ public abstract class DestinationInstance<I extends  DestinationInstance<I, T>, 
      *
      * @return The identifier.
      */
-    public @NotNull String getIdentifier() {
+    public final @NotNull String getIdentifier() {
         return this.destination.getIdentifier();
+    }
+
+    /**
+     * Returns whether this destination instance is deprecated.
+     *
+     * @return Whether this destination instance is deprecated.
+     *
+     * @since 5.9
+     */
+    @ApiStatus.AvailableSince("5.9")
+    public final boolean isDeprecated() {
+        return this.destination.isDeprecated();
+    }
+
+    /**
+     * Gets the deprecation message for this destination instance to include reasoning and/or instructions for the user
+     * on how to update their configuration to move away from this deprecated destination instance. This method will
+     * only be called if {@link #isDeprecated()} is set to true.
+     *
+     * @return The deprecation message.
+     *
+     * @since 5.9
+     */
+    @ApiStatus.AvailableSince("5.9")
+    public Option<Message> getDeprecationMessage() {
+        return Option.none();
     }
 
     /**
