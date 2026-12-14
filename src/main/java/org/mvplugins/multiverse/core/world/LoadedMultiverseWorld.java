@@ -16,6 +16,7 @@ import org.jetbrains.annotations.NotNull;
 import org.mvplugins.multiverse.core.MultiverseCore;
 import org.mvplugins.multiverse.core.teleportation.BlockSafety;
 import org.mvplugins.multiverse.core.teleportation.LocationManipulation;
+import org.mvplugins.multiverse.core.utils.Schedulers;
 import org.mvplugins.multiverse.core.world.entity.EntityPurger;
 import org.mvplugins.multiverse.core.world.location.NullSpawnLocation;
 import org.mvplugins.multiverse.core.world.location.SpawnLocation;
@@ -29,6 +30,9 @@ import org.mvplugins.multiverse.core.world.location.SpawnLocation;
  * returns an empty Option when the world is unloaded or no longer managed by Multiverse.
  */
 public final class LoadedMultiverseWorld extends MultiverseWorld {
+
+    /** Backoff delays (in ticks) for re-checking a spawn whose regions were not available yet. */
+    private static final long[] SPAWN_RECHECK_DELAYS = {200L, 600L, 1800L, 3600L};
 
     private final UUID worldUid;
 
@@ -70,7 +74,48 @@ public final class LoadedMultiverseWorld extends MultiverseWorld {
 
     private Location readSpawnFromWorld(World world) {
         Location location = world.getSpawnLocation();
+        // The safety check touches world data and therefore must run on the owning region thread.
+        // It is scheduled asynchronously: the caller runs during plugin enable on a thread where
+        // waiting for a region would stall the server.
+        scheduleSpawnRecheck(world, location, 0);
+        return location;
+    }
 
+    private void scheduleSpawnRecheck(World world, Location fallback, int attempt) {
+        if (attempt >= SPAWN_RECHECK_DELAYS.length) {
+            Logging.warning("Could not verify the spawn of '%s' on its region thread after"
+                    + " %d attempts. Keeping the stored spawn.", getName(), SPAWN_RECHECK_DELAYS.length);
+            return;
+        }
+        long delayTicks = SPAWN_RECHECK_DELAYS[attempt];
+        Schedulers.delayed(delayTicks, () -> retrySpawnAdjustment(world, fallback, attempt + 1));
+    }
+
+    private void retrySpawnAdjustment(World world, Location fallback, int nextAttempt) {
+        Schedulers.onRegionAsync(
+                world,
+                fallback,
+                () -> adjustSpawnIfNeeded(world, fallback),
+                adjusted -> {
+                    if (adjusted.equals(fallback)) {
+                        return;
+                    }
+                    Logging.info("Adjusted spawn for '%s' to %s",
+                            getName(), locationManipulation.locationToString(adjusted));
+                    // Both the world's stored spawn and the in-memory config belong to the global tick
+                    // thread; apply them there without blocking the region that computed the location.
+                    Schedulers.submit(() -> {
+                        world.setSpawnLocation(adjusted);
+                        worldConfig.setSpawnLocation(new SpawnLocation(adjusted));
+                    });
+                },
+                () -> {
+                    Logging.fine("Spawn re-check for '%s' still unavailable", getName());
+                    scheduleSpawnRecheck(world, fallback, nextAttempt);
+                });
+    }
+
+    private Location adjustSpawnIfNeeded(World world, Location location) {
         // Verify that location was safe
         if (blockSafety.canSpawnAtLocationSafely(location)) {
             return location;

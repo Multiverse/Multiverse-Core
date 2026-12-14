@@ -25,12 +25,25 @@ repositories {
 }
 
 configure(apiDependencies) {
-    serverApiVersion = '1.21.11-R0.1-SNAPSHOT'
-    mockBukkitServerApiVersion = '1.21'
-    mockBukkitVersion = '4.110.0'
+    // Compile against the Paper API level shipped by the current Folia platform line. Schedulers
+    // targets the same region-scheduler entry points that Paper's API exposes, so a newer API
+    // keeps the plugin loadable on every Folia-based server.
+    serverApiVersion = '26.2.build.135-stable'
+    mockBukkitServerApiVersion = '26.2'
+    mockBukkitVersion = '4.117.0'
+}
+
+java {
+    toolchain {
+        languageVersion.set(JavaLanguageVersion.of(25))
+    }
 }
 
 dependencies {
+    // The newer Paper API no longer pulls in the javax.annotation package transitively, and some
+    // upstream sources still reference it for nullability markers.
+    compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
+
     // Economy
     externalPlugin('com.github.MilkBowl:VaultAPI:1.7.1') {
         exclude group: 'org.bukkit', module: 'bukkit'

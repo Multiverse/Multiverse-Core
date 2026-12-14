@@ -1,6 +1,7 @@
 package org.mvplugins.multiverse.core.world.generators;
 
 import java.io.File;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
@@ -9,6 +10,7 @@ import java.util.stream.Stream;
 
 import com.dumptruckman.minecraft.util.Logging;
 import com.google.common.base.Strings;
+import io.vavr.control.Try;
 import jakarta.inject.Inject;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
@@ -54,55 +56,20 @@ public final class GeneratorProvider implements Listener {
 
     /**
      * Load the default world generators string from the bukkit config.
-     * <br />
-     * On Paper 26.4+, the default world generators are stored in paper-global.yml instead of bukkit.yml.
      */
     private void loadDefaultWorldGenerators() {
-        if (loadDefaultWorldGeneratorsFromPaperGlobalConfig()) {
-            return;
-        }
-        if (loadDefaultWorldGeneratorsFromBukkitYml()) {
-            return;
-        }
-        Logging.warning("Failed to load default world generators from bukkit.yml or paper-global.yml! " +
-                "Any default world generators will not be loaded!");
-    }
-
-    private boolean loadDefaultWorldGeneratorsFromBukkitYml() {
         File bukkitConfigFile = fileUtils.getBukkitConfig();
         if (bukkitConfigFile == null) {
-            return false;
+            Logging.warning("Any default world generators will not be loaded!");
+            return;
         }
 
         FileConfiguration bukkitConfig = YamlConfiguration.loadConfiguration(bukkitConfigFile);
         ConfigurationSection worldSection = bukkitConfig.getConfigurationSection("worlds");
         if (worldSection != null) {
             Set<String> keys = worldSection.getKeys(false);
-            keys.forEach(key -> defaultGenerators.put(
-                    key,
-                    bukkitConfig.getString("worlds." + key + ".generator", ""))
-            );
+            keys.forEach(key -> defaultGenerators.put(key, bukkitConfig.getString("worlds." + key + ".generator", "")));
         }
-        return true;
-    }
-
-    private boolean loadDefaultWorldGeneratorsFromPaperGlobalConfig() {
-        File paperGlobalConfigFile = fileUtils.getPaperGlobalConfig();
-        if (paperGlobalConfigFile == null) {
-            return false;
-        }
-
-        FileConfiguration paperGlobalConfig = YamlConfiguration.loadConfiguration(paperGlobalConfigFile);
-        ConfigurationSection worldSection = paperGlobalConfig.getConfigurationSection("world-generators");
-        if (worldSection != null) {
-            Set<String> keys = worldSection.getKeys(false);
-            keys.forEach(key -> defaultGenerators.put(
-                    key,
-                    paperGlobalConfig.getString("world-generators." + key + ".generator", ""))
-            );
-            return true;
-        }
-        return false;
     }
 
     /**

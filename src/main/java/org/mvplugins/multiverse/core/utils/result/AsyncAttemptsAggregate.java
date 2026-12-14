@@ -43,6 +43,34 @@ public final class AsyncAttemptsAggregate<T, F extends FailureReason> {
     }
 
     /**
+     * Creates an {@link AsyncAttemptsAggregate} whose attempts are only known once the given future
+     * completes.
+     *
+     * <p>Used by pipelines that must finish asynchronous preparation first, such as a block safety
+     * check that runs on the destination region thread before the teleport can be scheduled.</p>
+     *
+     * @param attemptsFuture The future resolving to the attempts to aggregate.
+     * @param <T>            The type of the successful result.
+     * @param <F>            The type representing failure reasons.
+     * @return An instance of {@link AsyncAttemptsAggregate}.
+     */
+    public static <T, F extends FailureReason> AsyncAttemptsAggregate<T, F> fromAttemptsFuture(
+            CompletableFuture<? extends List<AsyncAttempt<T, F>>> attemptsFuture) {
+        // Do not join here: the future may complete on a region thread while the teleport attempts
+        // it resolves to are still waiting for that same region, which would stall the scheduler.
+        // Waiting for all of them first means the joins below only run once everything is done.
+        CompletableFuture<AttemptsAggregate<T, F>> future = attemptsFuture.thenCompose(attempts -> {
+            List<CompletableFuture<Attempt<T, F>>> futures = attempts.stream()
+                    .map(AsyncAttempt::getFuture)
+                    .toList();
+            return CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]))
+                    .thenApply(ignored -> AttemptsAggregate.allOf(
+                            futures.stream().map(CompletableFuture::join).toList()));
+        });
+        return new AsyncAttemptsAggregate<>(List.of(), future);
+    }
+
+    /**
      * Combines multiple {@link AsyncAttemptsAggregate} lists into a single one.
      *
      * @param attempts The asynchronous attempts aggregates to combine.

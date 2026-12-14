@@ -46,6 +46,7 @@ import org.mvplugins.multiverse.core.locale.MVCorei18n;
 import org.mvplugins.multiverse.core.locale.message.Message;
 import org.mvplugins.multiverse.core.locale.message.MessageReplacement.Replace;
 import org.mvplugins.multiverse.core.permissions.CorePermissions;
+import org.mvplugins.multiverse.core.utils.Schedulers;
 import org.mvplugins.multiverse.core.utils.ServerProperties;
 import org.mvplugins.multiverse.core.utils.compatibility.BukkitCompatibility;
 import org.mvplugins.multiverse.core.utils.compatibility.WorldCompatibility;
@@ -858,23 +859,27 @@ public final class WorldManager {
                     .pasteAllTo(newWorld);
         }
 
-        newWorld.getBukkitWorld().peek(bukkitWorld -> {
-            if (!options.keepWorldBorder()) {
-                WorldBorder worldBorder = bukkitWorld.getWorldBorder();
-                worldBorder.reset();
-            }
+        // World settings may only be changed on the global tick thread of Folia-based servers.
+        Schedulers.sync(() -> {
+            newWorld.getBukkitWorld().peek(bukkitWorld -> {
+                if (!options.keepWorldBorder()) {
+                    WorldBorder worldBorder = bukkitWorld.getWorldBorder();
+                    worldBorder.reset();
+                }
 
-            if (!options.keepGameRule()) {
-                Arrays.stream(bukkitWorld.getGameRules())
-                        .map(gameRuleName -> GameRule.getByName(gameRuleName))
-                        .filter(Objects::nonNull)
-                        .forEach(gameRule -> {
-                            Object gameRuleDefault = bukkitWorld.getGameRuleDefault(gameRule);
-                            if (gameRuleDefault != null) {
-                                bukkitWorld.setGameRule(gameRule, gameRuleDefault);
-                            }
-                        });
-            }
+                if (!options.keepGameRule()) {
+                    Arrays.stream(bukkitWorld.getGameRules())
+                            .map(gameRuleName -> GameRule.getByName(gameRuleName))
+                            .filter(Objects::nonNull)
+                            .forEach(gameRule -> {
+                                Object gameRuleDefault = bukkitWorld.getGameRuleDefault(gameRule);
+                                if (gameRuleDefault != null) {
+                                    bukkitWorld.setGameRule(gameRule, gameRuleDefault);
+                                }
+                            });
+                }
+            });
+            return true;
         });
     }
 

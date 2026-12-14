@@ -20,6 +20,7 @@ import org.mvplugins.multiverse.core.command.flags.UnsafeFlags;
 import org.mvplugins.multiverse.core.locale.MVCorei18n;
 import org.mvplugins.multiverse.core.locale.message.MessageReplacement.Replace;
 import org.mvplugins.multiverse.core.teleportation.BlockSafety;
+import org.mvplugins.multiverse.core.utils.Schedulers;
 import org.mvplugins.multiverse.core.world.WorldManager;
 
 @Service
@@ -56,7 +57,14 @@ class SetSpawnCommand extends CoreCommand {
         ParsedCommandFlags parsedFlags = flags.parse(flagArray);
         Location location = playerLocation.value();
 
-        if (!parsedFlags.hasFlag(flags.unsafe) && !blockSafety.canSpawnAtLocationSafely(location)) {
+        // Reading the blocks around the spawn must happen on the region thread that owns them. If that
+        // hop is not possible the spawn is treated as unsafe so the sender can retry with --unsafe.
+        boolean isSafe = parsedFlags.hasFlag(flags.unsafe) || Boolean.TRUE.equals(Schedulers.tryOnRegion(
+                location.getWorld(),
+                location,
+                () -> blockSafety.canSpawnAtLocationSafely(location),
+                () -> Boolean.FALSE));
+        if (!isSafe) {
             issuer.sendMessage(MVCorei18n.SETSPAWN_UNSAFE);
             return;
         }

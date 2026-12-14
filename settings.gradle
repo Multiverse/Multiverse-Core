@@ -9,6 +9,10 @@ pluginManagement {
             url = uri('https://repo.onarandombox.com/multiverse-releases')
         }
     }
+    plugins {
+        // Resolves the Java 25 toolchain declared in build.gradle automatically.
+        id('org.gradle.toolchains.foojay-resolver') version '1.0.0'
+    }
 }
 
 rootProject.name = 'multiverse-core'

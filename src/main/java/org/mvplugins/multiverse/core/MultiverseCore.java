@@ -28,6 +28,7 @@ import org.mvplugins.multiverse.core.economy.MVEconomist;
 import org.mvplugins.multiverse.core.listeners.CoreListener;
 import org.mvplugins.multiverse.core.inject.PluginServiceLocatorFactory;
 import org.mvplugins.multiverse.core.module.MultiverseModule;
+import org.mvplugins.multiverse.core.utils.Schedulers;
 import org.mvplugins.multiverse.core.utils.StringFormatter;
 import org.mvplugins.multiverse.core.world.WorldManager;
 import org.mvplugins.multiverse.core.world.entity.SpawnCategoryMapper;
@@ -85,6 +86,7 @@ public class MultiverseCore extends MultiverseModule {
     @Override
     public void onEnable() {
         super.onEnable();
+        Schedulers.init(this);
         initializeDependencyInjection(new MultiverseCorePluginBinder(this));
 
         // Load our configs first as we need them for everything else.
@@ -104,7 +106,13 @@ public class MultiverseCore extends MultiverseModule {
         // Initialize the worlds
         Try.run(() -> {
             setUpLocales();
-            worldManagerProvider.get().initAllWorlds();
+            // Folia-based servers only permit world creation and unloading on the global tick thread, and
+            // plugin enabling happens on the primary thread outside the tick body. Defer the first world load
+            // by one tick instead of failing autoload with "Call createWorld off global region!".
+            Schedulers.submit(() -> {
+                worldManagerProvider.get().initAllWorlds();
+                saveAllConfigs();
+            });
             loadEconomist(); // Setup economy here so vault is loaded
             loadAnchors();
             registerDynamicListeners(CoreListener.class);
@@ -113,7 +121,6 @@ public class MultiverseCore extends MultiverseModule {
             setupMetrics();
             loadPlaceholderApiIntegration();
             loadApiService();
-            saveAllConfigs();
             logEnableMessage();
         }).onFailure(e -> {
             Logging.severe("Failed to multiverse core! Disabling...");
@@ -128,6 +135,7 @@ public class MultiverseCore extends MultiverseModule {
     @Override
     public void onDisable() {
         super.onDisable();
+        Schedulers.cancelAll();
         MultiverseCoreApi.shutdown();
         shutdownDependencyInjection();
         PluginServiceLocatorFactory.get().shutdown();

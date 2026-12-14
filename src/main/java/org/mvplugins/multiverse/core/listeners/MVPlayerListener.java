@@ -45,6 +45,7 @@ import org.mvplugins.multiverse.core.teleportation.AsyncSafetyTeleporter;
 import org.mvplugins.multiverse.core.teleportation.BlockSafety;
 import org.mvplugins.multiverse.core.teleportation.SpawnRadiusLocator;
 import org.mvplugins.multiverse.core.teleportation.TeleportQueue;
+import org.mvplugins.multiverse.core.utils.Schedulers;
 import org.mvplugins.multiverse.core.utils.result.ResultChain;
 import org.mvplugins.multiverse.core.world.LoadedMultiverseWorld;
 import org.mvplugins.multiverse.core.world.MultiverseWorld;
@@ -370,12 +371,24 @@ final class MVPlayerListener implements CoreListener {
             Logging.warning("PlayerPortalEvent's from world is null!");
             return;
         }
-        if (fromLocation.getWorld().getBlockAt(fromLocation).getType() == Material.NETHER_PORTAL) {
+        // Block reads must happen on the region thread that owns the chunk. Portal events can be
+        // fired from a thread where hopping to a region is not possible; in that case keep the
+        // vanilla location instead of failing the event.
+        Material blockType = Schedulers.tryOnRegion(
+                fromLocation.getWorld(),
+                fromLocation,
+                () -> fromLocation.getWorld().getBlockAt(fromLocation).getType(),
+                () -> Material.AIR);
+        if (blockType == Material.NETHER_PORTAL) {
             return;
         }
 
         // Player was actually outside of the portal, adjust the from location
-        Location newLocation = blockSafety.findPortalBlockNextTo(fromLocation);
+        Location newLocation = Schedulers.tryOnRegion(
+                fromLocation.getWorld(),
+                fromLocation,
+                () -> blockSafety.findPortalBlockNextTo(fromLocation),
+                () -> null);
         if (newLocation != null) {
             event.setFrom(newLocation);
         }
@@ -439,11 +452,8 @@ final class MVPlayerListener implements CoreListener {
             doGameModeAndFlightEnforcement(player, world);
             return;
         }
-        server.getScheduler().runTaskLater(
-                this.plugin,
-                () -> doGameModeAndFlightEnforcement(player, world),
-                config.getGamemodeAndFlightEnforceDelay()
-        );
+        Schedulers.delayed(config.getGamemodeAndFlightEnforceDelay(),
+                () -> doGameModeAndFlightEnforcement(player, world));
     }
 
     private void doGameModeAndFlightEnforcement(Player player, World world) {

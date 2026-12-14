@@ -2,14 +2,13 @@ package org.mvplugins.multiverse.core.teleportation;
 
 import co.aikar.commands.BukkitCommandIssuer;
 import com.dumptruckman.minecraft.util.Logging;
-import io.papermc.lib.PaperLib;
 import io.vavr.control.Either;
 import io.vavr.control.Try;
-import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.plugin.PluginManager;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -17,12 +16,14 @@ import org.jetbrains.annotations.Nullable;
 import org.mvplugins.multiverse.core.MultiverseCore;
 import org.mvplugins.multiverse.core.destination.DestinationInstance;
 import org.mvplugins.multiverse.core.event.MVTeleportDestinationEvent;
+import org.mvplugins.multiverse.core.utils.Schedulers;
 import org.mvplugins.multiverse.core.utils.result.AsyncAttempt;
 import org.mvplugins.multiverse.core.utils.result.AsyncAttemptsAggregate;
 import org.mvplugins.multiverse.core.utils.result.Attempt;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Teleports one or more entity safely to a location.
@@ -126,16 +127,94 @@ public final class AsyncSafetyTeleporterAction {
     public AsyncAttemptsAggregate<Void, TeleportFailureReason> teleportSingle(@NotNull Entity teleportee) {
         var localTeleporter = this.teleporter == null ? teleportee : this.teleporter;
 
-        return getLocation(teleportee).mapAttempt(this::doSafetyCheck)
+        Attempt<Location, TeleportFailureReason> located = getLocation(teleportee);
+        if (!located.isSuccess()) {
+            return AsyncAttemptsAggregate.allOf(
+                    AsyncAttempt.failure(located.getFailureReason()));
+        }
+
+        Location requested = located.get();
+        CompletableFuture<List<AsyncAttempt<Void, TeleportFailureReason>>> attemptsFuture =
+                new CompletableFuture<>();
+
+        if (!this.checkSafety) {
+            continueTeleport(teleportee, localTeleporter, requested, attemptsFuture);
+            return AsyncAttemptsAggregate.fromAttemptsFuture(attemptsFuture);
+        }
+
+        // The safety check reads blocks of the destination world, so it must run on that world's
+        // region thread. Waiting for it from a region thread would stall a single-worker scheduler,
+        // so the rest of the teleport continues from the callback instead of blocking the caller.
+        // If the destination region cannot run the check the requested location is kept.
+        Schedulers.onRegionAsync(
+                requested.getWorld(),
+                requested,
+                () -> {
+                    Location safeLocation = blockSafety.findSafeSpawnLocation(requested);
+                    return safeLocation == null ? requested : safeLocation;
+                },
+                safeLocation -> continueTeleport(teleportee, localTeleporter, safeLocation, attemptsFuture),
+                () -> continueTeleport(teleportee, localTeleporter, requested, attemptsFuture));
+
+        return AsyncAttemptsAggregate.fromAttemptsFuture(attemptsFuture);
+    }
+
+    /**
+     * Continues a teleport once the target location is known.
+     *
+     * <p>The remaining steps touch the teleportee's state, so they run on the entity's own region
+     * thread through the entity scheduler.</p>
+     *
+     * @param teleportee    The entity being teleported.
+     * @param localTeleporter The sender to use for teleport queue bookkeeping.
+     * @param location      The resolved target location.
+     * @param attemptsFuture Completed with the resulting attempts, or with a failure if the entity
+     *                       can no longer be scheduled.
+     */
+    private void continueTeleport(
+            @NotNull Entity teleportee,
+            @NotNull CommandSender localTeleporter,
+            @NotNull Location location,
+            @NotNull CompletableFuture<List<AsyncAttempt<Void, TeleportFailureReason>>> attemptsFuture
+    ) {
+        boolean handedOff = Schedulers.onEntity(teleportee, () -> {
+            try {
+                attemptsFuture.complete(doTeleport(teleportee, localTeleporter, location).getAttempts());
+            } catch (Throwable throwable) {
+                Logging.warning("Failed to teleport %s to %s: %s",
+                        teleportee.getName(), location, throwable.getMessage());
+                attemptsFuture.complete(List.of(
+                        AsyncAttempt.failure(TeleportFailureReason.TELEPORT_FAILED_EXCEPTION)));
+            }
+        });
+        if (!handedOff) {
+            attemptsFuture.complete(List.of(
+                    AsyncAttempt.failure(TeleportFailureReason.TELEPORT_FAILED)));
+        }
+    }
+
+    /**
+     * Runs the teleport pipeline after the target location has been resolved.
+     *
+     * @param teleportee      The entity being teleported.
+     * @param localTeleporter The sender to use for teleport queue bookkeeping.
+     * @param location        The resolved target location.
+     * @return The aggregate representing the teleport outcome.
+     */
+    private AsyncAttemptsAggregate<Void, TeleportFailureReason> doTeleport(
+            @NotNull Entity teleportee,
+            @NotNull CommandSender localTeleporter,
+            @NotNull Location location
+    ) {
+        return Attempt.<Location, TeleportFailureReason>success(location)
                 .onSuccess(() -> {
                     if (teleportee instanceof Player player) {
                         this.teleportQueue.addToQueue(localTeleporter, player);
                     }
                 })
                 .transform(
-                        location -> doAsyncTeleport(teleportee, location),
-                        failure -> AsyncAttemptsAggregate.allOf(AsyncAttempt.failure(failure))
-                )
+                        loc -> doAsyncTeleport(teleportee, loc),
+                        failure -> AsyncAttemptsAggregate.allOf(AsyncAttempt.failure(failure)))
                 .thenRun(() -> {
                     if (teleportee instanceof Player player) {
                         this.teleportQueue.popFromQueue(player.getName());
@@ -188,17 +267,6 @@ public final class AsyncSafetyTeleporterAction {
         return parseLocation(destination.getLocation(teleportee).getOrNull());
     }
 
-    private Attempt<Location, TeleportFailureReason> doSafetyCheck(@NotNull Location location) {
-        if (!this.checkSafety) {
-            return Attempt.success(location);
-        }
-        Location safeLocation = blockSafety.findSafeSpawnLocation(location);
-        if (safeLocation == null) {
-            return Attempt.failure(TeleportFailureReason.UNSAFE_LOCATION);
-        }
-        return Attempt.success(safeLocation);
-    }
-
     private AsyncAttemptsAggregate<Void, TeleportFailureReason> doAsyncTeleport(
             @NotNull Entity teleportee,
             @NotNull Location location
@@ -244,21 +312,28 @@ public final class AsyncSafetyTeleporterAction {
         return AsyncAttemptsAggregate.allOfAggregate(toTeleport.stream()
                         .map(passenger -> doAsyncTeleport(passenger, location))
                         .toList())
-                .onSuccess(() -> Bukkit.getScheduler().runTask(multiverseCore, () -> {
-                    passengers.forEach(teleportee::addPassenger);
-                    Logging.finer("Mounted %d passengers to %s", passengers.size(), teleportee.getName());
-                }));
+                .onSuccess(() -> {
+                    // Remounting touches the entity's passenger list, so it has to happen on the
+                    // region thread that owns the teleportee - never from an arbitrary callback
+                    // thread. The task keeps the original passenger order.
+                    Schedulers.onEntity(teleportee, () -> {
+                        passengers.forEach(teleportee::addPassenger);
+                        Logging.finer("Mounted %d passengers to %s", passengers.size(), teleportee.getName());
+                    });
+                });
     }
 
     private AsyncAttempt<Void, TeleportFailureReason> doSingleTeleport(
             @NotNull Entity teleportee,
             @NotNull Location location
     ) {
-        return AsyncAttempt.of(PaperLib.teleportAsync(teleportee, location), exception -> {
-            Logging.warning("Failed to teleport %s to %s: %s",
-                    teleportee.getName(), location, exception.getMessage());
-            return Attempt.failure(TeleportFailureReason.TELEPORT_FAILED_EXCEPTION);
-        }).mapAttempt(success -> {
+        return AsyncAttempt.of(
+                teleportee.teleportAsync(location, PlayerTeleportEvent.TeleportCause.PLUGIN),
+                exception -> {
+                    Logging.warning("Failed to teleport %s to %s: %s",
+                            teleportee.getName(), location, exception.getMessage());
+                    return Attempt.failure(TeleportFailureReason.TELEPORT_FAILED_EXCEPTION);
+                }).mapAttempt(success -> {
             if (success) {
                 applyPostTeleportVelocity(teleportee);
                 Logging.finer("Teleported async %s to %s", teleportee.getName(), location);
@@ -273,6 +348,9 @@ public final class AsyncSafetyTeleporterAction {
     private void applyPostTeleportVelocity(@NotNull Entity teleportee) {
         locationOrDestination.peek(destination ->
                 destination.getVelocity(teleportee).peek(velocity ->
-                        Bukkit.getScheduler().runTaskLater(multiverseCore, () -> teleportee.setVelocity(velocity), 1L)));
+                        // Setting velocity touches entity state, so it runs on the entity's own region
+                        // thread. The entity scheduler already defers by one tick, which preserves the
+                        // original post-teleport delay.
+                        Schedulers.onEntity(teleportee, () -> teleportee.setVelocity(velocity))));
     }
 }

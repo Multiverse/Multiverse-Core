@@ -31,6 +31,7 @@ import org.mvplugins.multiverse.core.exceptions.MultiverseException;
 import org.mvplugins.multiverse.core.locale.MVCorei18n;
 import org.mvplugins.multiverse.core.locale.message.Message;
 import org.mvplugins.multiverse.core.utils.MaterialConverter;
+import org.mvplugins.multiverse.core.utils.Schedulers;
 import org.mvplugins.multiverse.core.utils.text.ChatTextFormatter;
 import org.mvplugins.multiverse.core.world.helpers.AliasNameConflictChecker;
 import org.mvplugins.multiverse.core.world.helpers.EnforcementHandler;
@@ -135,11 +136,14 @@ final class WorldConfigNodes {
             .defaultValue(true)
             .onLoadAndChange((oldValue, newValue) -> {
                 if (!(world instanceof LoadedMultiverseWorld loadedWorld)) return;
-                loadedWorld.getBukkitWorld().peek(world -> {
-                    if (!world.isClearWeather() && !newValue) {
-                        world.setThundering(false);
-                        world.setStorm(false);
-                    }
+                // World settings may only be changed on the global tick thread of Folia-based servers.
+                Schedulers.submit(() -> {
+                    loadedWorld.getBukkitWorld().peek(world -> {
+                        if (!world.isClearWeather() && !newValue) {
+                            world.setThundering(false);
+                            world.setStorm(false);
+                        }
+                    });
                 });
             }));
 
@@ -163,7 +167,9 @@ final class WorldConfigNodes {
             .defaultValue(Difficulty.NORMAL)
             .onLoadAndChange((oldValue, newValue) -> {
                 if (!(world instanceof LoadedMultiverseWorld loadedWorld)) return;
-                loadedWorld.getBukkitWorld().peek(bukkitWorld -> bukkitWorld.setDifficulty(newValue));
+                // World settings may only be changed on the global tick thread of Folia-based servers.
+                Schedulers.submit(() -> loadedWorld.getBukkitWorld().peek(
+                        bukkitWorld -> bukkitWorld.setDifficulty(newValue)));
             }));
 
     final ConfigNode<Boolean> entryFeeEnabled = node(ConfigNode.builder("entry-fee.enabled", Boolean.class)
@@ -235,13 +241,14 @@ final class WorldConfigNodes {
             .defaultValue(true)
             .onLoadAndChange((sender, oldValue, newValue) -> {
                 if (!(world instanceof LoadedMultiverseWorld loadedWorld)) return;
-                loadedWorld.getBukkitWorld().peek(bukkitWorld -> {
+                // World settings may only be changed on the global tick thread of Folia-based servers.
+                Schedulers.submit(() -> loadedWorld.getBukkitWorld().peek(bukkitWorld -> {
                     bukkitWorld.setKeepSpawnInMemory(newValue);
                     if (bukkitWorld.getKeepSpawnInMemory() != newValue) {
                         sender.sendMessage(ChatColor.RED + "Keep spawn in memory feature has been removed by " +
                                 "Minecraft in 1.21.9+ and will no longer have any effect when set to true.");
                     }
-                });
+                }));
             }));
 
     final MapConfigNode<String, String> meta = (MapConfigNode<String, String>) node(MapConfigNode
@@ -259,7 +266,9 @@ final class WorldConfigNodes {
             .defaultValue(true)
             .onLoadAndChange((oldValue, newValue) -> {
                 if (!(world instanceof LoadedMultiverseWorld loadedWorld)) return;
-                loadedWorld.getBukkitWorld().peek(bukkitWorld -> bukkitWorld.setPVP(newValue));
+                // World settings may only be changed on the global tick thread of Folia-based servers.
+                Schedulers.submit(() -> loadedWorld.getBukkitWorld().peek(
+                        bukkitWorld -> bukkitWorld.setPVP(newValue)));
             }));
 
     final ConfigNode<String> respawnWorld = node(ConfigNode.builder("respawn-world", String.class)
@@ -285,10 +294,11 @@ final class WorldConfigNodes {
             .onLoadAndChange((oldValue, newValue) -> {
                 if (!(world instanceof LoadedMultiverseWorld loadedWorld)) return;
                 if (newValue == null || newValue instanceof NullSpawnLocation) return;
-                loadedWorld.getBukkitWorld().peek(bukkitWorld -> {
+                // World settings may only be changed on the global tick thread of Folia-based servers.
+                Schedulers.submit(() -> loadedWorld.getBukkitWorld().peek(bukkitWorld -> {
                     newValue.setWorld(bukkitWorld);
                     bukkitWorld.setSpawnLocation(newValue);
-                });
+                }));
             }));
 
     final ConfigNode<EntitySpawnConfig> enititySpawnConfig = node(ConfigNode.builder("spawning", EntitySpawnConfig.class)

@@ -57,6 +57,9 @@ public abstract class BaseConfigurationHandle<C extends ConfigurationSection> {
             setUpNodes();
         }).onFailure(e -> {
             Logging.severe("Failed to load configuration: %s", e.getMessage());
+            if (Boolean.getBoolean("mvdebug.stacktraces")) {
+                e.printStackTrace();
+            }
         });
     }
 

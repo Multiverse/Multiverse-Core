@@ -22,6 +22,7 @@ import org.mvplugins.multiverse.core.config.node.serializer.NodeSerializer;
 import org.mvplugins.multiverse.core.exceptions.MultiverseException;
 import org.mvplugins.multiverse.core.locale.MVCorei18n;
 import org.mvplugins.multiverse.core.locale.message.Message;
+import org.mvplugins.multiverse.core.utils.Schedulers;
 import org.mvplugins.multiverse.core.world.LoadedMultiverseWorld;
 import org.mvplugins.multiverse.core.world.MultiverseWorld;
 
@@ -73,10 +74,12 @@ public final class SpawnCategoryConfig {
         if (!(world instanceof LoadedMultiverseWorld loadedWorld)) {
             return;
         }
-        loadedWorld.getBukkitWorld().peek(bukkitWorld -> {
+        // Folia-based servers only permit these server settings to be changed on the global tick
+        // thread, and callers may already be on it (config load during enable), so this must not wait.
+        Schedulers.submit(() -> loadedWorld.getBukkitWorld().peek(bukkitWorld -> {
             applyTickPerSpawns(bukkitWorld);
             applySpawnLimit(bukkitWorld);
-        });
+        }));
     }
 
     private void applyTickPerSpawns(@NotNull World bukkitWorld) {

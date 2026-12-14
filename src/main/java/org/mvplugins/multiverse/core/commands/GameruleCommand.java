@@ -37,6 +37,7 @@ import org.mvplugins.multiverse.core.display.parsers.MapContentProvider;
 import org.mvplugins.multiverse.core.locale.MVCorei18n;
 import org.mvplugins.multiverse.core.locale.message.Message;
 import org.mvplugins.multiverse.core.locale.message.MessageReplacement.Replace;
+import org.mvplugins.multiverse.core.utils.Schedulers;
 import org.mvplugins.multiverse.core.world.LoadedMultiverseWorld;
 
 import static org.mvplugins.multiverse.core.locale.message.MessageReplacement.replace;
@@ -74,9 +75,13 @@ class GameruleCommand extends CoreCommand {
         Object value = gameRuleValue.value();
         boolean success = true;
         for (LoadedMultiverseWorld world : worlds) {
-            // Set gamerules and add false to list if it fails
+            // Set gamerules and add false to list if it fails. Folia-based servers only permit gamerule
+            // changes on the global tick thread.
             World bukkitWorld = world.getBukkitWorld().getOrNull();
-            if (bukkitWorld == null || !bukkitWorld.setGameRule(gamerule, value)) {
+            Boolean setValue = bukkitWorld == null
+                    ? null
+                    : Schedulers.sync(() -> bukkitWorld.setGameRule(gamerule, value));
+            if (!Boolean.TRUE.equals(setValue)) {
                 issuer.sendError(MVCorei18n.GAMERULE_SET_FAILED,
                         Replace.GAMERULE.with(gamerule.getName()),
                         Replace.VALUE.with(value.toString()),
@@ -118,20 +123,25 @@ class GameruleCommand extends CoreCommand {
             @Syntax("[worlds|*]")
             @Description("{@@mv-core.gamerule.reset.world.description}")
             LoadedMultiverseWorld[] worlds) {
-        AtomicBoolean success = new AtomicBoolean(true);
-        Arrays.stream(worlds)
-                .forEach(world -> world.getBukkitWorld()
-                        .flatMap(bukkitWorld -> Option.of(bukkitWorld.getGameRuleDefault(gamerule))
-                                .map(value -> bukkitWorld.setGameRule(gamerule, value)))
-                        .onEmpty(() -> {
-                            success.set(false);
-                            issuer.sendError(MVCorei18n.GAMERULE_RESET_FAILED,
-                                    Replace.GAMERULE.with(gamerule.getName()),
-                                    Replace.WORLD.with(world.getName()));
-                        }));
+        // Folia-based servers only permit gamerule changes on the global tick thread. The value-producing form
+        // waits for that work so the result reported to the sender reflects what actually happened.
+        boolean success = Schedulers.sync(() -> {
+            AtomicBoolean allOk = new AtomicBoolean(true);
+            Arrays.stream(worlds)
+                    .forEach(world -> world.getBukkitWorld()
+                            .flatMap(bukkitWorld -> Option.of(bukkitWorld.getGameRuleDefault(gamerule))
+                                    .map(value -> bukkitWorld.setGameRule(gamerule, value)))
+                            .onEmpty(() -> {
+                                allOk.set(false);
+                                issuer.sendError(MVCorei18n.GAMERULE_RESET_FAILED,
+                                        Replace.GAMERULE.with(gamerule.getName()),
+                                        Replace.WORLD.with(world.getName()));
+                            }));
+            return allOk.get();
+        });
 
         // Tell user if it was successful
-        if (success.get()) {
+        if (success) {
             if (worlds.length == 1) {
                 issuer.sendInfo(MVCorei18n.GAMERULE_RESET_SUCCESS_SINGLE,
                         Replace.GAMERULE.with(gamerule.getName()),
@@ -162,9 +172,13 @@ class GameruleCommand extends CoreCommand {
             @Description("{@@mv-core.gamerule.list.description.page}")
             String[] flagArray) {
         ParsedCommandFlags parsedFlags = flags.parse(flagArray);
+        // Reading game rule values touches per-world server state, so it happens on the global tick
+        // thread like every other world read in this command class.
+        Map<String, String> gameRuleMap = Schedulers.sync(
+                () -> getGameRuleMap(world.getBukkitWorld().getOrNull()));
 
         ContentDisplay.create()
-                .addContent(MapContentProvider.forContent(getGameRuleMap(world.getBukkitWorld().getOrNull()))
+                .addContent(MapContentProvider.forContent(gameRuleMap)
                         .withKeyColor(ChatColor.AQUA)
                         .withValueColor(ChatColor.WHITE))
                 .withSendHandler(PagedSendHandler.create()

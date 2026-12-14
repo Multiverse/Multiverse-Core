@@ -9,6 +9,7 @@ import org.bukkit.GameRule;
 import org.bukkit.World;
 import org.jvnet.hk2.annotations.Service;
 import org.mvplugins.multiverse.core.config.handle.StringPropertyHandle;
+import org.mvplugins.multiverse.core.utils.Schedulers;
 import org.mvplugins.multiverse.core.utils.compatibility.WorldBorderCompatibility;
 import org.mvplugins.multiverse.core.world.LoadedMultiverseWorld;
 import org.mvplugins.multiverse.core.world.MultiverseWorld;
@@ -47,15 +48,20 @@ public interface DataStore<T> {
          */
         @Override
         public GameRulesStore copyFrom(LoadedMultiverseWorld world) {
-            this.gameRuleMap = new HashMap<>();
-            world.getBukkitWorld().peek(bukkitWorld -> {
-                for (String gameRule : bukkitWorld.getGameRules()) {
-                    GameRule<?> gameRuleEnum = GameRule.getByName(gameRule);
-                    if (gameRuleEnum == null) {
-                        continue;
+            // Game rule data belongs to the world's server state; read it where the platform accepts
+            // world reads. The value-producing form keeps the snapshot complete before we return.
+            this.gameRuleMap = Schedulers.sync(() -> {
+                Map<GameRule<?>, Object> snapshot = new HashMap<>();
+                world.getBukkitWorld().peek(bukkitWorld -> {
+                    for (String gameRule : bukkitWorld.getGameRules()) {
+                        GameRule<?> gameRuleEnum = GameRule.getByName(gameRule);
+                        if (gameRuleEnum == null) {
+                            continue;
+                        }
+                        snapshot.put(gameRuleEnum, bukkitWorld.getGameRuleValue(gameRuleEnum));
                     }
-                    gameRuleMap.put(gameRuleEnum, bukkitWorld.getGameRuleValue(gameRuleEnum));
-                }
+                });
+                return snapshot;
             });
             Logging.finer("Copied " + gameRuleMap.size() + " game rules from world " + world.getName());
             return this;
@@ -69,17 +75,22 @@ public interface DataStore<T> {
             if (gameRuleMap == null) {
                 return this;
             }
-            world.getBukkitWorld().peek(bukkitWorld -> {
-                for (String gameRule : bukkitWorld.getGameRules()) {
-                    GameRule<?> gameRuleEnum = GameRule.getByName(gameRule);
-                    if (gameRuleEnum == null) {
-                        continue;
+            // Folia-based servers only permit game rule changes on the global tick thread. Waiting for the work
+            // matters here: callers copy or clone a world and expect its rules to be applied before
+            // they continue.
+            Schedulers.sync(() -> {
+                world.getBukkitWorld().peek(bukkitWorld -> {
+                    for (String gameRule : bukkitWorld.getGameRules()) {
+                        GameRule<?> gameRuleEnum = GameRule.getByName(gameRule);
+                        if (gameRuleEnum == null) {
+                            continue;
+                        }
+                        setGameRuleValue(bukkitWorld, gameRuleEnum, gameRuleMap.get(gameRuleEnum)).onFailure(e ->
+                                Logging.warning("Failed to set game rule " + gameRuleEnum.getName() + " to "
+                                        + gameRuleMap.get(gameRuleEnum) + ": " + e.getMessage()));
                     }
-                    setGameRuleValue(bukkitWorld, gameRuleEnum, gameRuleMap.get(gameRuleEnum)).onFailure(e -> {
-                        Logging.warning("Failed to set game rule " + gameRuleEnum.getName() + " to " + gameRuleMap.get(gameRuleEnum));
-                        e.printStackTrace();
-                    });
-                }
+                });
+                return true;
             });
             return this;
         }
@@ -141,7 +152,7 @@ public interface DataStore<T> {
          */
         @Override
         public WorldBorderStore copyFrom(LoadedMultiverseWorld world) {
-            world.getBukkitWorld()
+            Schedulers.sync(() -> world.getBukkitWorld()
                     .map(World::getWorldBorder)
                     .peek(worldBorder -> {
                         borderCenterX = worldBorder.getCenter().getX();
@@ -150,7 +161,7 @@ public interface DataStore<T> {
                         borderDamageBuffer = worldBorder.getDamageBuffer();
                         borderSize = worldBorder.getSize();
                         borderTimeRemaining = WorldBorderCompatibility.getWarningTimeTicks(worldBorder);
-                    });
+                    }));
             return this;
         }
 
@@ -159,7 +170,7 @@ public interface DataStore<T> {
          */
         @Override
         public WorldBorderStore pasteTo(LoadedMultiverseWorld world) {
-            world.getBukkitWorld()
+            Schedulers.sync(() -> world.getBukkitWorld()
                     .map(World::getWorldBorder)
                     .peek(worldBorder -> {
                         worldBorder.setCenter(borderCenterX, borderCenterZ);
@@ -167,7 +178,7 @@ public interface DataStore<T> {
                         worldBorder.setDamageBuffer(borderDamageBuffer);
                         worldBorder.setSize(borderSize);
                         WorldBorderCompatibility.setWarningTimeTicks(worldBorder, borderTimeRemaining);
-                    });
+                    }));
             return this;
         }
     }
