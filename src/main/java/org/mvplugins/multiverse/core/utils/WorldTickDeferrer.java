@@ -4,10 +4,10 @@ import com.dumptruckman.minecraft.util.Logging;
 import io.vavr.control.Option;
 import jakarta.inject.Inject;
 import org.bukkit.Server;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 import org.jvnet.hk2.annotations.Service;
 import org.mvplugins.multiverse.core.MultiverseCore;
+import org.mvplugins.multiverse.core.utils.compatibility.FoliaCompatibility;
 
 import java.lang.reflect.Field;
 
@@ -43,17 +43,16 @@ public final class WorldTickDeferrer {
      * @param action The action to defer
      */
     public void deferWorldTick(Runnable action) {
+        if (FoliaCompatibility.isFolia()) {
+            FoliaCompatibility.runGlobal(this.plugin, action);
+            return;
+        }
         if (!isIteratingOverLevels()) {
             action.run();
             return;
         }
         Logging.fine("Deferring world tick...");
-        new BukkitRunnable() {
-            @Override
-            public void run() {
-                action.run();
-            }
-        }.runTaskLater(this.plugin, 1L);
+        FoliaCompatibility.runGlobalLater(this.plugin, action, 1L);
     }
 
     /**
