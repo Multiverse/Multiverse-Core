@@ -2,16 +2,16 @@ package org.mvplugins.multiverse.core.utils;
 
 import org.jetbrains.annotations.ApiStatus;
 
-import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 public class REPatterns {
 
-    private static final Map<String, Pattern> patternCache = new HashMap<>();
+    private static final Map<String, Pattern> PATTERN_CACHE = new ConcurrentHashMap<>();
 
     public static Pattern get(String regex) {
-        return patternCache.computeIfAbsent(regex, Pattern::compile);
+        return PATTERN_CACHE.computeIfAbsent(regex, Pattern::compile);
     }
 
     public static final Pattern COLON = get(":");
