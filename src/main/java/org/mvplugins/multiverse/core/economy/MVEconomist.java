@@ -138,7 +138,7 @@ public final class MVEconomist {
     public void deposit(Player player, double amount, @Nullable Material currency) {
         if (isUsingVault(currency)) {
             getVaultHandler().getEconomy().depositPlayer(player, amount);
-            getVaultHandler().showReceipt(player, amount);
+            getVaultHandler().showReceipt(player, -amount);
         } else {
             itemEconomy.deposit(player, amount, currency);
         }
