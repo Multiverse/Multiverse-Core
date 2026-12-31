@@ -102,7 +102,7 @@ class DestinationTest : TestWithMockBukkit() {
     }
 
     @Test
-    fun `Exact destination suggestions parse with a decimal comma locale`() {
+    fun `Exact destination suggestions use decimal point in decimal comma locale`() {
         val exact = destinationsProvider.getDestinationById("e") as ExactDestination
         player.teleport(Location(world.bukkitWorld.orNull, 1.25, 64.0, -3.5, 9.5F, 10.5F))
         val previous = Locale.getDefault(Locale.Category.FORMAT)
@@ -113,9 +113,8 @@ class DestinationTest : TestWithMockBukkit() {
             Locale.setDefault(Locale.Category.FORMAT, previous)
         }
 
-        val coordinates = suggestions.filter { it.contains(',') }
-        assertEquals(2, coordinates.size)
-        coordinates.forEach { assertTrue(destinationsProvider.parseDestination(it).isSuccess, it) }
+        assertContains(suggestions, "e:world:1.25,64.00,-3.50")
+        assertContains(suggestions, "e:world:1.25,64.00,-3.50:10.50:9.50")
     }
 
     @Test
