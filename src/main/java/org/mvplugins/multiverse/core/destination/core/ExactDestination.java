@@ -1,6 +1,7 @@
 package org.mvplugins.multiverse.core.destination.core;
 
 import java.util.Collection;
+import java.util.Locale;
 import java.util.stream.Stream;
 
 import co.aikar.locales.MessageKey;
@@ -155,7 +156,7 @@ public final class ExactDestination implements Destination<ExactDestination, Exa
             );
             var locationPacket = new DestinationSuggestionPacket(
                     this,
-                    "%s:%.2f,%.2f,%.2f".formatted(
+                    String.format(Locale.ROOT, "%s:%.2f,%.2f,%.2f",
                             location.getWorld().getName(),
                             location.getX(),
                             location.getY(),
@@ -165,7 +166,7 @@ public final class ExactDestination implements Destination<ExactDestination, Exa
             );
             var locationPacketPW = new DestinationSuggestionPacket(
                     this,
-                    "%s:%.2f,%.2f,%.2f:%.2f:%.2f".formatted(
+                    String.format(Locale.ROOT, "%s:%.2f,%.2f,%.2f:%.2f:%.2f",
                             location.getWorld().getName(),
                             location.getX(),
                             location.getY(),

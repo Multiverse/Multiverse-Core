@@ -7,6 +7,7 @@ import org.mvplugins.multiverse.core.destination.core.*
 import org.mvplugins.multiverse.core.world.LoadedMultiverseWorld
 import org.mvplugins.multiverse.core.world.WorldManager
 import org.mvplugins.multiverse.core.world.options.CreateWorldOptions
+import java.util.Locale
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -98,6 +99,22 @@ class DestinationTest : TestWithMockBukkit() {
         val expectedLocation = Location(world.bukkitWorld.orNull, 1.2, 2.0, 3.0, 9.5F, 10.5F)
         assertLocationEquals(expectedLocation, destination.getLocation(player).orNull)
         assertEquals("e:world:1.2,2.0,3.0:10.5:9.5", destination.toString())
+    }
+
+    @Test
+    fun `Exact destination suggestions use decimal point in decimal comma locale`() {
+        val exact = destinationsProvider.getDestinationById("e") as ExactDestination
+        player.teleport(Location(world.bukkitWorld.orNull, 1.25, 64.0, -3.5, 9.5F, 10.5F))
+        val previous = Locale.getDefault(Locale.Category.FORMAT)
+        val suggestions = try {
+            Locale.setDefault(Locale.Category.FORMAT, Locale.GERMANY)
+            exact.suggestDestinations(player, null).map { it.parsableString() }
+        } finally {
+            Locale.setDefault(Locale.Category.FORMAT, previous)
+        }
+
+        assertContains(suggestions, "e:world:1.25,64.00,-3.50")
+        assertContains(suggestions, "e:world:1.25,64.00,-3.50:10.50:9.50")
     }
 
     @Test
