@@ -74,7 +74,7 @@ final class VaultHandler implements Listener {
                     replace("{price}").with(economy.format(price)));
         } else if (price < 0D) {
             commandManager.getCommandIssuer(player).sendInfo(MVCorei18n.ECONOMY_VAULT_DEPOSIT,
-                    replace("{price}").with(economy.format(price)));
+                    replace("{price}").with(economy.format(-price)));
         }
     }
 

@@ -60,7 +60,7 @@ final class ItemEconomy {
     void giveItem(Player player, int amount, Material type) {
         ItemStack item = new ItemStack(type, amount);
         player.getInventory().addItem(item);
-        showReceipt(player, amount, type);
+        showReceipt(player, -amount, type);
     }
 
     void takeItem(Player player, int amount, Material type) {
@@ -89,7 +89,7 @@ final class ItemEconomy {
                     replace("{price}").with(getFormattedPrice(price, item)));
         } else if (price < 0D) {
             commandManager.getCommandIssuer(player).sendInfo(MVCorei18n.ECONOMY_ITEM_DEPOSIT,
-                    replace("{price}").with(getFormattedPrice(price, item)));
+                    replace("{price}").with(getFormattedPrice(-price, item)));
         }
     }
 
